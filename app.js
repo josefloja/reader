@@ -104,8 +104,16 @@ const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const t = settings.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : settings.theme;
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', { light: '#ffffff', sepia: '#f3e7d0', dark: '#121513' }[t]);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  tintStatusBar();
 }
+// iOS 26 ignores theme-color. It colours the bar with the time and battery from a strip fixed to the top of the
+// screen, and keeps the old colour if the only thing there fills the screen, as a book or an open sheet does.
+// It looks again when a fixed element is added, so the strip is put back after every change of theme.
+function tintStatusBar() {
+  ($('settings').open ? $('settings') : $('reader')).insertBefore($('tint'), $('settings').open ? null : $('foot'));
+}
+$('settings').addEventListener('close', tintStatusBar);
 darkQuery.addEventListener('change', applyTheme);
 for (const [key, f] of Object.entries(FONTS)) {
   const name = Object.assign(document.createElement('span'), { textContent: f.label });
