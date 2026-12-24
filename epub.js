@@ -88,6 +88,25 @@ function tameCss(text) {
 
 /* ---- The book ---- */
 
+function stripUnsafe(src) {
+  for (const name of ['script', 'iframe', 'object', 'embed', 'style', 'link', 'meta', 'base', 'form', 'frame', 'animate', 'set', 'foreignObject'])
+    for (const el of byTag(src, name)) {
+      if (/^(form|object|foreignObject)$/.test(name)) el.replaceWith(...el.childNodes); // keep the readable text inside
+      else el.remove();
+    }
+}
+
+// The pieces of text in a chapter. Saved places and search results both count characters along these.
+function textNodes(body) {
+  const nodes = [], walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let total = 0;
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    if (n.data.trim()) { nodes.push({ n, at: total }); total += n.length; }
+  }
+  return { nodes, total };
+}
+
 class Epub {
   static async open(buffer) {
     const book = new Epub();
@@ -218,6 +237,14 @@ class Epub {
     } catch { return null; } finally { URL.revokeObjectURL(url); }
   }
 
+  // Just the words of a chapter, for searching without loading its pictures.
+  async plainText(i) {
+    const doc = parsePage(await this.text(this.spine[i].path));
+    const src = byTag(doc, 'body')[0] || doc.documentElement;
+    stripUnsafe(src);
+    return textNodes(src).nodes.map(x => x.n.data).join('');
+  }
+
   // Returns { css, body, urls }: one chapter with scripts removed and pictures attached.
   async chapter(i) {
     const { path } = this.spine[i];
@@ -233,11 +260,7 @@ class Epub {
     }
 
     const src = byTag(doc, 'body')[0] || doc.documentElement;
-    for (const name of ['script', 'iframe', 'object', 'embed', 'style', 'link', 'meta', 'base', 'form', 'frame', 'animate', 'set', 'foreignObject'])
-      for (const el of byTag(src, name)) {
-        if (/^(form|object|foreignObject)$/.test(name)) el.replaceWith(...el.childNodes); // keep the readable text inside
-        else el.remove();
-      }
+    stripUnsafe(src);
 
     const body = document.createElement('div');
     body.className = 'epub-body ' + (src.getAttribute('class') || '');

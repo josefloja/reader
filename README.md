@@ -21,6 +21,9 @@ An ebook reader for iPhone that lives on your Home Screen. It opens EPUB files, 
 ## Using it
 
 - Tap the right or left edge, or swipe, to turn pages. Tap the middle for the menu.
+- Tap **AA** in the menu for text size, colours and eight fonts. **Carlito** is the Calibri lookalike.
+- **Search your library** from the box at the top. To search inside a book, tap the middle of the page, then the magnifying glass.
+- **Library and shelves:** the **Library** tab holds every book. Tap **+ New shelf** to make your own. When you add a book you can tick shelves for it, and **•••** under a book changes them later. A book can be on several.
 - EPUB files need to be in the **Files** app. Books bought from Kindle or Apple Books are usually copy-protected and won't open.
 - Removing the app from the Home Screen can delete its library, so keep your original EPUB files.
 
@@ -29,5 +32,7 @@ An ebook reader for iPhone that lives on your Home Screen. It opens EPUB files, 
 Upload the changed files the same way (**Add file**, then **Upload files**). The phone picks up the new version in the background, so open the app twice to see it.
 
 ## Credits
+
+The bundled fonts (Carlito, Literata, Atkinson Hyperlegible, OpenDyslexic) are free to use and share. Their licences are in `font-licenses.txt`.
 
 Unzipping by JSZip 3.10.2 (MIT licence, https://stuk.github.io/jszip/). The sample book is Lewis Carroll's *Alice's Adventures in Wonderland*, 1865, public domain.

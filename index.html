@@ -20,7 +20,7 @@
 
 <main id="library">
   <header class="lib-head">
-    <h1>Library</h1>
+    <h1>My Reader</h1>
     <button id="add" class="primary" type="button">Add book</button>
   </header>
   <div id="install" class="note" hidden>
@@ -28,11 +28,17 @@
     <button id="install-close" type="button">Got it</button>
   </div>
   <div id="nosave" class="note" hidden><p>This page isn't allowed to save anything here, so books and your place will be forgotten when you close it.</p></div>
+  <div id="tools">
+    <input id="find" class="field" type="search" placeholder="Search by title or author" aria-label="Search your library" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+    <div id="shelves" role="group" aria-label="Library and shelves"></div>
+    <div id="shelf-edit" hidden><button id="shelf-rename" type="button">Rename shelf</button><button id="shelf-delete" type="button">Delete shelf</button></div>
+  </div>
   <div id="empty" hidden>
     <h2>No books yet</h2>
     <p>Add an EPUB file from the Files app. Books with copy protection, such as Kindle purchases, won't open.</p>
     <button id="sample" type="button">Try a sample: Alice in Wonderland</button>
   </div>
+  <p id="none" hidden></p>
   <ul id="shelf"></ul>
   <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
 </main>
@@ -44,6 +50,7 @@
     <div class="bar top">
       <button id="back" type="button">Library</button>
       <span id="bar-title"></span>
+      <button id="open-search" type="button" aria-label="Search in this book"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
       <button id="open-toc" type="button">Contents</button>
     </div>
     <div class="bar bottom">
@@ -68,15 +75,34 @@
     <label><input type="radio" name="theme" value="light"><span>Light</span></label>
     <label><input type="radio" name="theme" value="sepia"><span>Sepia</span></label>
     <label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
-  <fieldset data-set="font"><legend>Font</legend>
-    <label><input type="radio" name="font" value="serif"><span style="font-family:ui-serif,Georgia,serif">Serif</span></label>
-    <label><input type="radio" name="font" value="sans"><span>Sans</span></label></fieldset>
+  <fieldset class="fonts" id="fonts"><legend>Font</legend></fieldset>
   <fieldset data-set="flow"><legend>Moving through the book</legend>
     <label><input type="radio" name="flow" value="pages"><span>Turn pages</span></label>
     <label><input type="radio" name="flow" value="scroll"><span>Scroll</span></label></fieldset>
 </dialog>
 
-<dialog id="ask">
+<dialog id="search" aria-labelledby="search-h">
+  <div class="sheet-head"><h2 id="search-h">Search this book</h2><button data-close type="button">Done</button></div>
+  <form id="search-form"><input id="search-q" class="field" type="search" placeholder="Word or phrase" aria-label="Word or phrase" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="primary" type="submit">Search</button></form>
+  <p id="search-status" role="status"></p>
+  <ol id="search-list"></ol>
+</dialog>
+
+<dialog id="book-menu" aria-labelledby="bm-h">
+  <div class="sheet-head"><h2 id="bm-h"></h2><button data-close type="button">Done</button></div>
+  <p id="bm-note" class="label"></p>
+  <div id="bm-shelves"></div>
+  <button id="bm-new" type="button">New shelf</button>
+  <button id="bm-remove" class="danger" type="button">Remove book from library</button>
+</dialog>
+
+<dialog id="name" class="box" aria-labelledby="name-h">
+  <form id="name-form"><h2 id="name-h"></h2>
+  <input id="name-in" class="field" type="text" maxlength="40" aria-label="Shelf name" autocomplete="off" enterkeyhint="done">
+  <div class="ask-btns"><button id="name-no" type="button">Cancel</button><button type="submit"><b>Save</b></button></div></form>
+</dialog>
+
+<dialog id="ask" class="box">
   <h2 id="ask-h"></h2><p id="ask-p"></p>
   <div class="ask-btns"><button id="ask-no" type="button">Cancel</button><button id="ask-yes" class="danger" type="button">Remove</button></div>
 </dialog>

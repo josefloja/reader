@@ -68,7 +68,8 @@ function toast(text, ms = 3500) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 function busy(text) { $('busy').hidden = !text; $('busy-text').textContent = text || ''; }
-function confirmBox(title, text) {
+function confirmBox(title, text, yes) {
+  $('ask-yes').textContent = yes;
   $('ask-h').textContent = title; $('ask-p').textContent = text;
   $('ask').returnValue = ''; $('ask').showModal();
   return new Promise(ok => $('ask').addEventListener('close', () => ok($('ask').returnValue === 'yes'), { once: true }));
@@ -78,7 +79,27 @@ $('ask-no').onclick = () => $('ask').close('');
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
 
 /* ---- Settings ---- */
+// Reading fonts. "file" ones come with the app (see style.css); the rest are already on every iPhone.
+const FONTS = {
+  serif: { label: 'New York', css: 'ui-serif,Georgia,"Times New Roman",serif' },
+  georgia: { label: 'Georgia', css: 'Georgia,Gelasio,serif' },
+  literata: { label: 'Literata', css: 'Literata,Georgia,serif', file: 'Literata' },
+  palatino: { label: 'Palatino', css: 'Palatino,"Palatino Linotype","Book Antiqua",serif' },
+  carlito: { label: 'Carlito', css: 'Carlito,Calibri,sans-serif', file: 'Carlito' },
+  sans: { label: 'San Francisco', css: '-apple-system,system-ui,"Segoe UI",sans-serif' },
+  atkinson: { label: 'Atkinson', css: '"Atkinson Hyperlegible",sans-serif', file: 'Atkinson Hyperlegible' },
+  dyslexic: { label: 'OpenDyslexic', css: 'OpenDyslexic,sans-serif', file: 'OpenDyslexic' }
+};
+// Fit pages only once the font has arrived, or the page breaks would be measured with the wrong letters.
+async function fontReady() {
+  const { file } = FONTS[settings.font];
+  if (!file || !document.fonts) return;
+  await Promise.race([
+    Promise.all(['', 'bold ', 'italic ', 'italic bold '].map(s => document.fonts.load(`${s}16px "${file}"`))),
+    new Promise(ok => setTimeout(ok, 4000))]).catch(() => {});
+}
 const settings = Object.assign({ theme: 'auto', font: 'serif', flow: 'pages', size: 19 }, local.get('settings'));
+if (!FONTS[settings.font]) settings.font = 'serif';
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const t = settings.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : settings.theme;
@@ -86,14 +107,22 @@ function applyTheme() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', { light: '#ffffff', sepia: '#f3e7d0', dark: '#121513' }[t]);
 }
 darkQuery.addEventListener('change', applyTheme);
+for (const [key, f] of Object.entries(FONTS)) {
+  const name = Object.assign(document.createElement('span'), { textContent: f.label });
+  name.style.fontFamily = f.css;
+  const label = document.createElement('label');
+  label.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'font', value: key }), name);
+  $('fonts').append(label);
+}
 function showSettings() {
   for (const name of ['theme', 'font', 'flow']) document.querySelector(`input[name=${name}][value=${settings[name]}]`).checked = true;
   $('size').textContent = Math.round(settings.size / 19 * 100) + '%';
   $('smaller').disabled = settings.size <= 13; $('bigger').disabled = settings.size >= 38;
 }
-function changeSetting(name, value) {
+async function changeSetting(name, value) {
   settings[name] = value; local.set('settings', settings);
   showSettings(); applyTheme();
+  if (name === 'font') { await fontReady(); if (settings.font !== value) return; } // another font was picked meanwhile
   if (name !== 'theme') relayout();
 }
 $('settings').addEventListener('change', e => { if (e.target.name) changeSetting(e.target.name, e.target.value); });
@@ -107,9 +136,16 @@ const percent = b => Math.round((b.place?.total || 0) * 100);
 
 function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
 
+/* Shelves: a list of { id, name }. Each book remembers the ids of the shelves it is on. */
+let shelves = local.get('shelves') || [];
+let shelf = local.get('shelf'); // the shelf being shown, or null for Library, which holds every book
+const saveShelves = () => local.set('shelves', shelves);
+const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // so "bronte" finds "Brontë"
+
 function drawShelf() {
   books.sort((a, b) => (b.opened || b.added) - (a.opened || a.added));
   $('empty').hidden = books.length > 0;
+  $('find').hidden = !books.length;
   $('shelf').replaceChildren(...books.map(b => {
     let cover;
     if (b.cover) cover = el('span', { className: 'cover' }, el('img', { src: b.cover, alt: '' }));
@@ -119,16 +155,120 @@ function drawShelf() {
     }
     const open = el('button', { className: 'book', type: 'button', onclick: () => openBook(b) }, cover);
     open.setAttribute('aria-label', `Read ${b.title}`);
-    const more = el('button', { type: 'button', textContent: '×', onclick: () => removeBook(b) });
-    more.setAttribute('aria-label', `Remove ${b.title}`);
+    const more = el('button', { type: 'button', textContent: '•••', onclick: () => bookMenu(b) });
+    more.setAttribute('aria-label', `Shelves and options for ${b.title}`);
     const status = !b.place ? 'New' : percent(b) >= 100 ? 'Finished' : percent(b) + '%';
-    return el('li', {}, open, el('div', { className: 'meta' },
+    const li = el('li', {}, open, el('div', { className: 'meta' },
       el('div', {}, el('b', { textContent: b.title }), el('span', { textContent: status })), more));
+    li.book = b;
+    return li;
   }));
+  drawShelfNames();
 }
 
+function drawShelfNames() {
+  if (!shelves.some(s => s.id === shelf)) shelf = null;
+  const chip = (label, id) => {
+    const b = el('button', { type: 'button', textContent: label, onclick: () => { shelf = id; local.set('shelf', id); drawShelfNames(); } });
+    b.setAttribute('aria-pressed', shelf === id);
+    return b;
+  };
+  $('shelves').replaceChildren(chip('Library', null), ...shelves.map(s => chip(s.name, s.id)),
+    el('button', { type: 'button', className: 'new', textContent: '+ New shelf', onclick: async () => { const s = await newShelf(); if (s) { shelf = s.id; local.set('shelf', shelf); drawShelfNames(); } } }));
+  $('shelf-edit').hidden = shelf === null;
+  $('shelves').querySelector('[aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  filterShelf();
+}
+
+function filterShelf() {
+  const words = plain($('find').value).split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const li of $('shelf').children) {
+    const b = li.book, text = plain(b.title + ' ' + b.author);
+    li.hidden = !((shelf === null || b.shelves?.includes(shelf)) && words.every(w => text.includes(w)));
+    if (!li.hidden) shown++;
+  }
+  $('none').hidden = shown > 0 || !books.length;
+  $('none').textContent = !words.length ? 'This shelf is empty. Go to Library, tap ••• under a book, and tick this shelf.'
+    : `No books ${shelf === null ? 'in your library' : 'on this shelf'} match “${$('find').value.trim()}”.`;
+}
+$('find').oninput = filterShelf;
+$('find').onkeydown = e => { if (e.key === 'Enter') $('find').blur(); };
+
+function askName(title, value = '') {
+  $('name-h').textContent = title; $('name-in').value = value;
+  $('name').returnValue = ''; $('name').showModal(); $('name-in').select();
+  return new Promise(ok => $('name').addEventListener('close', () => ok($('name').returnValue), { once: true }));
+}
+$('name-form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name-in').value.trim();
+  if (name) $('name').close(name); else $('name-in').focus();
+};
+$('name-no').onclick = () => $('name').close('');
+
+async function newShelf() {
+  const name = await askName('New shelf');
+  if (!name) return null;
+  if (plain(name) === 'library') { toast('Library is already there, and every book is on it.'); return null; }
+  const have = shelves.find(s => plain(s.name) === plain(name));
+  if (have) { toast(`You already have a shelf called ${have.name}.`); return have; }
+  const s = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name };
+  shelves.push(s); saveShelves();
+  return s;
+}
+$('shelf-rename').onclick = async () => {
+  const s = shelves.find(x => x.id === shelf), name = await askName('Rename shelf', s.name);
+  if (!name) return;
+  if (plain(name) === 'library' || shelves.some(x => x !== s && plain(x.name) === plain(name))) { toast('Another shelf already has that name.'); return; }
+  s.name = name; saveShelves(); drawShelfNames();
+};
+$('shelf-delete').onclick = async () => {
+  const s = shelves.find(x => x.id === shelf);
+  if (!await confirmBox(`Delete the shelf “${s.name}”?`, 'The books on it stay in your library.', 'Delete')) return;
+  for (const b of books) if (b.shelves?.includes(s.id)) { b.shelves = b.shelves.filter(id => id !== s.id); saveBook(b); }
+  shelves = shelves.filter(x => x !== s); saveShelves(); drawShelfNames();
+};
+const saveBook = b => db.save(b).catch(e => { console.error(e); toast("That change couldn't be saved. The phone may be out of space."); });
+
+// One sheet does two jobs: choosing shelves for books just added, and changing them later from •••.
+let menuBooks = [];
+function bookMenu(b) { openMenu([b], b.title, 'Shelves this book is on', false); }
+function addedMenu(list) {
+  openMenu(list, list.length === 1 ? `Added “${list[0].title}”` : `Added ${list.length} books`,
+    `${list.length === 1 ? "It's" : "They're"} in your Library. Tick any other shelves you'd like too.`, true);
+}
+function openMenu(list, title, note, justAdded) {
+  menuBooks = list;
+  $('bm-h').textContent = title; $('bm-note').textContent = note;
+  $('bm-remove').hidden = justAdded;
+  drawMenuShelves();
+  $('book-menu').showModal();
+}
+function drawMenuShelves() {
+  const library = el('label', {}, el('span', {}, 'Library', el('small', { textContent: 'Every book is always here' })),
+    el('input', { type: 'checkbox', checked: true, disabled: true }));
+  $('bm-shelves').replaceChildren(library, ...shelves.map(s => {
+    const box = el('input', { type: 'checkbox', checked: menuBooks.every(b => b.shelves?.includes(s.id)), onchange: () => putOnShelf(s.id, box.checked) });
+    return el('label', {}, el('span', { textContent: s.name }), box);
+  }));
+}
+function putOnShelf(id, on) {
+  for (const b of menuBooks) {
+    b.shelves = (b.shelves || []).filter(x => x !== id);
+    if (on) b.shelves.push(id);
+    saveBook(b);
+  }
+  filterShelf();
+}
+$('bm-new').onclick = async () => {
+  const s = await newShelf();
+  if (s) { putOnShelf(s.id, true); drawMenuShelves(); drawShelfNames(); }
+};
+$('bm-remove').onclick = () => { $('book-menu').close(); removeBook(menuBooks[0]); };
+
 async function removeBook(b) {
-  if (!await confirmBox(`Remove “${b.title}”?`, 'The book and your place in it will be deleted from this app. Your original file is not touched.')) return;
+  if (!await confirmBox(`Remove “${b.title}”?`, 'The book and your place in it will be deleted from this app. Your original file is not touched.', 'Remove')) return;
   try { await db.remove(b.id); books = books.filter(x => x !== b); drawShelf(); }
   catch { toast("The book couldn't be removed. Close the app, open it again and retry."); }
 }
@@ -143,17 +283,17 @@ async function importBook(name, buffer) {
   const have = books.find(b => b.id === id);
   if (have) return { book: have, again: true };
   const epub = await Epub.open(buffer);
-  const book = { id, title: epub.title, author: epub.author, cover: await epub.cover(), size: buffer.byteLength, added: Date.now(), place: null };
+  const book = { id, title: epub.title, author: epub.author, cover: await epub.cover(), size: buffer.byteLength, added: Date.now(), place: null, shelves: shelf ? [shelf] : [] }; // new books go on the shelf you're looking at
   await db.add(book, buffer);
   books.push(book);
   return { book };
 }
 
 async function importFiles(files) {
-  const problems = []; let added = 0, again = 0;
+  const problems = [], added = []; let again = 0;
   for (const f of files) {
     busy(`Adding ${f.name}`);
-    try { (await importBook(f.name, await f.arrayBuffer())).again ? again++ : added++; }
+    try { const got = await importBook(f.name, await f.arrayBuffer()); if (got.again) again++; else added.push(got.book); }
     catch (e) {
       console.error(e);
       problems.push(`${f.name}: ` + (e instanceof BookError ? e.message
@@ -163,8 +303,9 @@ async function importFiles(files) {
   }
   busy(''); drawShelf();
   navigator.storage?.persist?.().catch(() => {}); // ask the phone not to clear the library
+  if (added.length) addedMenu(added);
   if (problems.length) toast(problems.join('\n'), 8000);
-  else if (again && !added) toast('That book is already in your library.');
+  else if (again && !added.length) toast(again === 1 ? 'That book is already in your Library.' : 'Those books are already in your Library.');
 }
 
 $('add').onclick = () => $('file').click();
@@ -183,10 +324,13 @@ $('sample').onclick = async () => {
 
 /* ---- Reading screen ---- */
 const pageEl = $('page');
-const root = pageEl.attachShadow({ mode: 'open' }); // keeps each book's styling away from the app's buttons
-let reading = null; // { book, epub, ch, urls, nodes, total, pages, page, loc }
+/* reading: { book, epub, parts, part, page, pages, loc, W, H, paged }
+   A "part" is one chapter on screen. Turning pages shows one part at a time; scrolling joins several into one long column.
+   Each part sits in its own shadow root, so a book's styling can't touch the app's buttons or other chapters. */
+let reading = null;
 
 const READER_CSS = `
+:host{display:flow-root;overflow-anchor:none}
 #flow{position:relative;color:var(--ink);font-size:var(--fs);line-height:1.55;font-family:var(--ff);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
 #flow.pages{height:var(--h);column-width:var(--w);column-gap:calc(var(--pad) * 2);column-fill:auto;padding:0 var(--pad)}
 #flow.scroll{padding:8px var(--pad) 40px}
@@ -200,8 +344,7 @@ svg{width:100%} audio{width:100%}
 h1,h2,h3,h4{line-height:1.25;break-after:avoid;-webkit-hyphens:none;hyphens:none;text-wrap:balance}
 pre{white-space:pre-wrap;font-size:.85em} table{border-collapse:collapse;font-size:.9em} .wide{overflow-x:auto;overscroll-behavior-x:contain} font{color:inherit}
 hr{border:0;border-top:1px solid var(--line);margin:1.5em 20%}
-.turn{display:flex;justify-content:center;padding:24px 0}
-.turn button{font:16px -apple-system,system-ui,sans-serif;color:var(--accent);background:var(--panel);border:0;border-radius:10px;min-height:44px;padding:0 20px}
+::highlight(found){background-color:var(--accent);color:var(--on)}
 `;
 const isPaged = () => settings.flow === 'pages';
 
@@ -212,10 +355,10 @@ async function openBook(book) {
     const buffer = await db.file(book.id);
     if (!buffer) throw new BookError("This book's file is missing. Remove it and add it again.");
     const epub = await Epub.open(buffer);
-    reading = { book, epub, ch: -1, urls: [], page: 0, pages: 1 };
+    reading = { book, epub, parts: [], part: null, page: 0, pages: 1 };
     $('bar-title').textContent = book.title;
     $('library').hidden = true; $('reader').hidden = false; $('bars').hidden = true;
-    fillToc();
+    fillToc(); clearSearch();
     const p = book.place;
     await showChapter(clamp(p?.ch || 0, 0, epub.spine.length - 1), p || { frac: 0 });
     book.opened = Date.now();
@@ -230,56 +373,124 @@ async function openBook(book) {
 }
 
 function closeBook() {
-  if (reading) { savePlace(true); reading.urls.forEach(URL.revokeObjectURL); }
-  reading = null; root.replaceChildren(); local.set('last', null);
+  if (reading) { savePlace(true); reading.parts.forEach(dropPart); }
+  reading = null; pageEl.replaceChildren(); local.set('last', null);
   $('reader').hidden = true; $('library').hidden = false;
   drawShelf();
 }
 $('back').onclick = closeBook;
 
-let showing = 0;
-// where: { off, frac } a saved place, { hash } a link target, or { end: true } the last page
-async function showChapter(ch, where) {
-  const r = reading, ticket = ++showing;
-  const part = await r.epub.chapter(ch);
-  if (ticket !== showing || r !== reading) { part.urls.forEach(URL.revokeObjectURL); return; }
-  cancelAnimationFrame(anim);
-  const old = r.urls; r.urls = part.urls; r.ch = ch; r.loc = null;
+function dropPart(part) { part.host.remove(); part.urls.forEach(u => URL.revokeObjectURL(u)); }
 
-  const flow = el('div', { id: 'flow' }, part.body);
-  flow.lang = part.body.lang || r.epub.lang || '';
-  if (!isPaged()) {
-    const turn = (label, act) => { const d = el('div', { className: 'turn' }); d.append(el('button', { type: 'button', textContent: label, onclick: act })); return d; };
-    if (ch > 0) flow.prepend(turn('Previous section', () => go(ch - 1, { end: true })));
-    if (ch < r.epub.spine.length - 1) flow.append(turn('Next section', () => go(ch + 1, { frac: 0 })));
+// Prepares one chapter, ready to be put on screen.
+async function makePart(epub, ch) {
+  const { css, body, urls } = await epub.chapter(ch);
+  // Tables wider than the page get their own sideways scroll instead of being cut off.
+  for (const t of body.querySelectorAll('table')) if (!t.parentElement.closest('table')) {
+    const box = el('div', { className: 'wide' }); t.replaceWith(box); box.append(t);
   }
-  flow.append(el('span', { id: 'end' }), el('span', { id: 'wide' }));
-  root.replaceChildren(el('style', { textContent: part.css }), el('style', { textContent: READER_CSS }), flow);
-  old.forEach(URL.revokeObjectURL);
-
   // Pictures change how much fits on a page, so wait for them, but not forever.
-  const pics = [...flow.querySelectorAll('img')].filter(i => !i.complete);
+  body.querySelectorAll('img[loading]').forEach(i => i.removeAttribute('loading'));
+  const pics = [...body.querySelectorAll('img')].filter(i => !i.complete);
   if (pics.length) await Promise.race([
     Promise.all(pics.map(i => new Promise(ok => { i.onload = i.onerror = ok; }))),
     new Promise(ok => setTimeout(ok, 4000))]);
-  if (ticket !== showing || r !== reading) return;
 
-  // Tables wider than the page get their own sideways scroll instead of being cut off.
-  for (const t of part.body.querySelectorAll('table')) if (!t.parentElement.closest('table')) {
-    const box = el('div', { className: 'wide' }); t.replaceWith(box); box.append(t);
-  }
+  const flow = el('div', { id: 'flow', className: isPaged() ? 'pages' : 'scroll' }, body, el('span', { id: 'end' }), el('span', { id: 'wide' }));
+  flow.lang = body.lang || epub.lang || '';
+  const host = el('div'), root = host.attachShadow({ mode: 'open' });
+  root.append(el('style', { textContent: css }), el('style', { textContent: READER_CSS }), flow);
 
-  r.nodes = []; r.total = 0;
-  const walker = document.createTreeWalker(part.body, NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) {
-    const n = walker.currentNode;
-    if (n.data.trim()) { r.nodes.push({ n, at: r.total }); r.total += n.length; }
-  }
+  return { ch, host, root, flow, urls, ...textNodes(body) };
+}
+
+let showing = 0;
+// where: { off, frac } a saved place, { off, found } a search result of that length, { hash } a link target, or { end: true } the last page
+async function showChapter(ch, where) {
+  const r = reading, ticket = ++showing;
+  const [part] = await Promise.all([makePart(r.epub, ch), fontReady()]);
+  if (ticket !== showing || r !== reading) { dropPart(part); return; }
+  cancelAnimationFrame(anim);
+  r.parts.forEach(dropPart);
+  r.parts = [part]; r.part = part; r.loc = null; r.paged = isPaged();
+  pageEl.replaceChildren(part.host);
   measure();
   place(where);
+  if (!r.paged) {
+    filling = ticket; // keeps fill() from adding the same chapters at the same time
+    try { await fillBelow(r, ticket); } finally { if (filling === ticket) filling = 0; } // a short chapter can only reach the top of the screen once more text follows it
+    if (ticket !== showing || r !== reading) return;
+    place(where);
+  }
+  if (where.found) markFound(where);
   remember(where.off);
-  settle(ticket);
+  if (r.paged) settle(ticket); else fill();
 }
+const go = (ch, where) => showChapter(ch, where).catch(e => { console.error(e); toast("That chapter couldn't be opened."); });
+
+/* ---- Continuous scrolling: chapters are added ahead of you and behind you, and far-away ones are let go ---- */
+let lastScroll = 0, fingers = 0, filling = 0;
+const stillHere = (r, ticket) => r === reading && ticket === showing && !isPaged();
+
+async function neighbour(r, ch) {
+  try { return await makePart(r.epub, ch); }
+  catch (e) { // one damaged chapter shouldn't stop the reader from scrolling past it
+    console.error(e);
+    const host = el('div'), root = host.attachShadow({ mode: 'open' });
+    const flow = el('div', { id: 'flow', className: 'scroll' }, el('p', { textContent: "This part of the book couldn't be opened." }));
+    root.append(el('style', { textContent: READER_CSS }), flow);
+    return { ch, host, root, flow, urls: [], nodes: [], total: 0 };
+  }
+}
+// iPhones stutter if the page is moved while a finger or a flick is still scrolling it, so wait for a pause.
+async function untilStill(r, ticket) {
+  while (stillHere(r, ticket) && (fingers || performance.now() - lastScroll < 150)) {
+    await new Promise(ok => setTimeout(ok, 50));
+    await fillBelow(r, ticket); // keep the text ahead coming meanwhile
+  }
+}
+// Changes what is above the reader without the words on screen moving.
+function keepSteady(r, change) {
+  const before = r.part.host.getBoundingClientRect().top;
+  change();
+  const shift = r.part.host.getBoundingClientRect().top - before;
+  if (shift) pageEl.scrollTop += shift;
+}
+async function fillBelow(r, ticket) {
+  while (stillHere(r, ticket) && pageEl.scrollHeight - pageEl.scrollTop - r.H < r.H * 2.5) {
+    const ch = r.parts.at(-1).ch + 1;
+    if (ch >= r.epub.spine.length) return;
+    const part = await neighbour(r, ch);
+    if (!stillHere(r, ticket)) return dropPart(part);
+    r.parts.push(part); pageEl.append(part.host);
+  }
+}
+async function fill() {
+  const r = reading, ticket = showing;
+  if (!r || isPaged() || filling === ticket) return;
+  filling = ticket;
+  try {
+    await fillBelow(r, ticket);
+    while (stillHere(r, ticket) && r.parts[0].ch > 0 && pageEl.scrollTop < r.H * 1.5) {
+      const part = await neighbour(r, r.parts[0].ch - 1);
+      await untilStill(r, ticket);
+      if (!stillHere(r, ticket)) return dropPart(part);
+      keepSteady(r, () => { r.parts.unshift(part); pageEl.prepend(part.host); });
+    }
+    // Let go of chapters more than eight screens away, to stay light on memory.
+    const far = r.H * 8, top = pageEl.getBoundingClientRect().top;
+    const isFar = p => { const b = p.host.getBoundingClientRect(); return p !== r.part && (b.bottom < top - far || b.top > top + r.H + far); };
+    if (stillHere(r, ticket) && (isFar(r.parts[0]) || isFar(r.parts.at(-1)))) {
+      await untilStill(r, ticket);
+      if (!stillHere(r, ticket)) return;
+      r.part = partAtTop();
+      while (isFar(r.parts.at(-1))) dropPart(r.parts.pop());
+      while (isFar(r.parts[0])) keepSteady(r, () => dropPart(r.parts.shift()));
+    }
+  } finally { if (filling === ticket) filling = 0; }
+}
+const partTop = part => part.host.getBoundingClientRect().top - pageEl.getBoundingClientRect().top + pageEl.scrollTop;
+const partAtTop = () => reading.parts.findLast(p => partTop(p) <= pageEl.scrollTop + 40) || reading.parts[0];
 
 // Browsers can shift lines slightly just after a chapter appears (late hyphenation or pictures). Re-fit once if so.
 function settle(ticket) {
@@ -293,31 +504,27 @@ function settle(ticket) {
     remember(loc.off);
   }, 500);
 }
-const go = (ch, where) => showChapter(ch, where).catch(e => { console.error(e); toast("That section couldn't be opened."); });
 
 function measure() {
-  const flow = root.getElementById('flow'), r = reading;
-  const W = pageEl.clientWidth, H = pageEl.clientHeight;
+  const r = reading, W = pageEl.clientWidth, H = pageEl.clientHeight;
   const pad = Math.floor(Math.max(24, (W - 680) / 2));
   pageEl.classList.toggle('scroll', !isPaged());
-  flow.className = isPaged() ? 'pages' : 'scroll';
-  const set = (k, v) => flow.style.setProperty(k, v);
+  const set = (k, v) => pageEl.style.setProperty(k, v);
   set('--fs', settings.size + 'px'); set('--h', H + 'px'); set('--pad', pad + 'px'); set('--w', W - pad * 2 + 'px');
-  set('--ff', settings.font === 'serif' ? 'ui-serif,Georgia,"Times New Roman",serif' : '-apple-system,system-ui,"Segoe UI",sans-serif');
+  set('--ff', FONTS[settings.font].css);
   r.W = W; r.H = H;
-  const wide = root.getElementById('wide');
+  if (!isPaged()) return;
+  const { flow, root } = r.part, wide = root.getElementById('wide');
   wide.style.left = '0px';
-  if (isPaged()) {
-    pageEl.scrollTop = 0;
-    const end = root.getElementById('end').getBoundingClientRect().left - flow.getBoundingClientRect().left;
-    r.pages = Math.max(1, Math.floor(end / W) + 1, Math.round(flow.scrollWidth / W));
-    wide.style.left = r.pages * W - 1 + 'px'; // lets the last page scroll fully into view
-  } else r.pages = Math.max(1, Math.ceil(pageEl.scrollHeight / H));
+  pageEl.scrollTop = 0;
+  const end = root.getElementById('end').getBoundingClientRect().left - flow.getBoundingClientRect().left;
+  r.pages = Math.max(1, Math.floor(end / W) + 1, Math.round(flow.scrollWidth / W));
+  wide.style.left = r.pages * W - 1 + 'px'; // lets the last page scroll fully into view
 }
 
 /* Your place is stored as "the Nth character of the chapter", so it survives changes of text size or screen. */
 function posOf(off) {
-  const r = reading, nodes = r.nodes;
+  const { nodes } = reading.part;
   let lo = 0, hi = nodes.length - 1;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; nodes[m].at <= off ? lo = m : hi = m - 1; }
   const range = document.createRange(), box = pageEl.getBoundingClientRect();
@@ -332,8 +539,8 @@ function posOf(off) {
 }
 function firstVisible() {
   const r = reading, start = isPaged() ? r.page * r.W : pageEl.scrollTop;
-  if (!r.total) return null;
-  let lo = 0, hi = r.total - 1;
+  if (!r.part.total) return null;
+  let lo = 0, hi = r.part.total - 1;
   while (lo < hi) {
     const m = (lo + hi) >> 1, p = posOf(m);
     if (p === null || p >= start - 1) hi = m; else lo = m + 1;
@@ -341,19 +548,18 @@ function firstVisible() {
   return isOnPage(lo) ? lo : null; // null on a page that is only a picture
 }
 function isOnPage(off) {
-  const r = reading, p = off < r.total ? posOf(off) : null, start = isPaged() ? r.page * r.W : pageEl.scrollTop;
+  const r = reading, p = off < r.part.total ? posOf(off) : null, start = isPaged() ? r.page * r.W : pageEl.scrollTop;
   return p !== null && p >= start - 1 && p < start + (isPaged() ? r.W : r.H);
 }
 const fraction = () => {
   const r = reading;
   if (isPaged()) return r.page / r.pages;
-  const max = pageEl.scrollHeight - r.H;
-  return max > 0 ? clamp(pageEl.scrollTop / pageEl.scrollHeight, 0, 1) : 0;
+  return clamp((pageEl.scrollTop - partTop(r.part)) / (r.part.host.offsetHeight || 1), 0, 1);
 };
 const atEnd = () => isPaged() ? reading.page >= reading.pages - 1 : pageEl.scrollTop + reading.H >= pageEl.scrollHeight - 60;
 
 function place(where) {
-  const r = reading;
+  const r = reading, { root, host } = r.part;
   let pos = null;
   if (where.hash) {
     const t = root.querySelector(`[id="${CSS.escape(where.hash)}"],[name="${CSS.escape(where.hash)}"]`);
@@ -361,14 +567,15 @@ function place(where) {
       const b = t.getClientRects()[0] || t.getBoundingClientRect(), box = pageEl.getBoundingClientRect();
       pos = isPaged() ? b.left - box.left + pageEl.scrollLeft : b.top - box.top + pageEl.scrollTop - 12;
     }
-  } else if (Number.isInteger(where.off)) pos = posOf(clamp(where.off, 0, Math.max(0, r.total - 1)));
+  } else if (Number.isInteger(where.off)) pos = posOf(clamp(where.off, 0, Math.max(0, r.part.total - 1)));
   if (isPaged()) {
     const page = where.end ? r.pages - 1 : pos !== null ? Math.floor((pos + 1) / r.W) : Math.floor((where.frac || 0) * r.pages + 1e-6);
     r.page = clamp(page, 0, r.pages - 1);
     pageEl.scrollLeft = r.page * r.W;
   } else {
     pageEl.scrollLeft = 0;
-    pageEl.scrollTop = where.end ? pageEl.scrollHeight : pos !== null ? pos : (where.frac || 0) * pageEl.scrollHeight;
+    const top = partTop(r.part), tall = host.offsetHeight;
+    pageEl.scrollTop = where.end ? top + tall - r.H : pos !== null ? pos - (where.found ? r.H * 0.25 : 0) : top + (where.frac || 0) * tall;
   }
 }
 
@@ -377,10 +584,14 @@ let saveTimer;
 // anchor: the exact character we came from. Kept if it is on this page, so reopening never creeps backwards.
 function remember(anchor) {
   const r = reading;
-  if (!r || r.ch < 0) return;
-  const s = r.epub.starts, last = r.ch === r.epub.spine.length - 1 && atEnd();
-  r.loc = { ch: r.ch, off: Number.isInteger(anchor) && isOnPage(anchor) ? anchor : firstVisible(), frac: fraction() };
-  r.loc.total = last ? 1 : s[r.ch] + (s[r.ch + 1] - s[r.ch]) * r.loc.frac;
+  if (!r?.part) return;
+  if (!isPaged()) {
+    const now = partAtTop();
+    if (now !== r.part) { r.part = now; anchor = null; }
+  }
+  const { ch } = r.part, s = r.epub.starts, last = r.parts.at(-1).ch === r.epub.spine.length - 1 && atEnd();
+  r.loc = { ch, off: Number.isInteger(anchor) && isOnPage(anchor) ? anchor : firstVisible(), frac: fraction() };
+  r.loc.total = last ? 1 : s[ch] + (s[ch + 1] - s[ch]) * r.loc.frac;
   drawFoot();
   clearTimeout(saveTimer); saveTimer = setTimeout(savePlace, 400);
 }
@@ -397,10 +608,10 @@ function currentToc() {
   const r = reading;
   let best = -1;
   r.epub.toc.forEach((t, i) => {
-    if (t.ch > r.ch) return;
-    if (t.ch === r.ch && t.hash && isPaged()) {
-      const e = root.querySelector(`[id="${CSS.escape(t.hash)}"]`);
-      if (e && e.getBoundingClientRect().left - pageEl.getBoundingClientRect().left + pageEl.scrollLeft >= (r.page + 1) * r.W) return;
+    if (t.ch > r.part.ch) return;
+    if (t.ch === r.part.ch && t.hash) {
+      const b = r.part.root.querySelector(`[id="${CSS.escape(t.hash)}"]`)?.getBoundingClientRect(), box = pageEl.getBoundingClientRect();
+      if (b && (isPaged() ? b.left - box.left + pageEl.scrollLeft >= (r.page + 1) * r.W : b.top > box.top + 40)) return; // not reached yet
     }
     if (best < 0 || t.ch >= r.epub.toc[best].ch) best = i;
   });
@@ -417,11 +628,12 @@ function drawFoot() {
 /* Re-fit the page after a change of size, font, or phone rotation, keeping the same words in view. */
 function relayout() {
   const r = reading;
-  if (!r || r.ch < 0 || !r.loc) return;
+  if (!r?.loc) return;
   const keep = r.loc;
-  if (isPaged() === !!root.querySelector('.turn')) { go(r.ch, keep); return; } // switching between pages and scroll
+  if (isPaged() !== r.paged) { go(keep.ch, keep); return; } // switching between pages and scroll
   measure(); place(keep);
   remember(keep.off);
+  fill();
 }
 let sizeTimer;
 new ResizeObserver(() => {
@@ -451,9 +663,10 @@ let turning = false;
 async function turn(dir) {
   const r = reading;
   if (!r || turning) return;
+  if (!isPaged()) return pageEl.scrollBy({ top: dir * r.H * 0.9, behavior: 'smooth' });
   if (isPaged() && r.page + dir >= 0 && r.page + dir < r.pages) return slideTo(r.page + dir);
-  const ch = r.ch + dir;
-  if (isPaged()) slideTo(r.page);
+  const ch = r.part.ch + dir;
+  slideTo(r.page);
   if (ch < 0) return;
   if (ch >= r.epub.spine.length) return toast("You've reached the end of the book.");
   turning = true;
@@ -462,6 +675,7 @@ async function turn(dir) {
 }
 
 let touch = null;
+for (const type of ['touchstart', 'touchend', 'touchcancel']) pageEl.addEventListener(type, e => { fingers = e.touches.length; }, { passive: true });
 pageEl.addEventListener('touchstart', e => {
   const inWide = e.composedPath().some(n => n.className === 'wide' && n.scrollWidth > n.clientWidth + 2);
   touch = e.touches.length === 1 && isPaged() && !inWide ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dx: 0, on: false } : null;
@@ -506,6 +720,8 @@ pageEl.addEventListener('click', e => {
 let scrollTimer;
 pageEl.addEventListener('scroll', () => {
   if (!reading || isPaged()) return;
+  lastScroll = performance.now();
+  fill();
   clearTimeout(scrollTimer); scrollTimer = setTimeout(() => remember(), 150);
 }, { passive: true });
 addEventListener('keydown', e => {
@@ -537,6 +753,47 @@ $('open-toc').onclick = () => {
   $('toc').showModal();
   $('toc-list').querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 };
+/* ---- Search inside the open book ---- */
+let searching = 0;
+$('open-search').onclick = () => { $('bars').hidden = true; $('search').showModal(); if (!$('search-list').children.length) $('search-q').focus(); };
+$('search').addEventListener('close', () => { searching++; }); // stop looking once the sheet is closed
+$('search-form').onsubmit = async e => {
+  e.preventDefault();
+  const r = reading, ticket = ++searching, q = $('search-q').value.trim(), MAX = 200;
+  $('search-list').replaceChildren(); $('search-status').textContent = '';
+  if (!q) return;
+  $('search-q').blur();
+  // Treat curly and straight quotes alike, and any run of spaces or line breaks as one space.
+  const pattern = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['‘’]/g, "['‘’]").replace(/["“”]/g, '["“”]').replace(/\s+/g, '\\s+');
+  let count = 0;
+  for (let ch = 0; ch < r.epub.spine.length && count < MAX; ch++) {
+    $('search-status').textContent = `Searching… ${count} found so far`;
+    const text = await r.epub.plainText(ch).catch(() => '');
+    if (ticket !== searching || r !== reading) return;
+    const label = r.epub.toc.findLast(t => t.ch <= ch)?.label || r.book.title;
+    for (const m of text.matchAll(new RegExp(pattern, 'giu'))) {
+      const at = m.index, end = at + m[0].length;
+      const before = text.slice(Math.max(0, at - 45), at).replace(/^\S*\s/, at > 45 ? '…' : '$&'), after = text.slice(end, end + 70).replace(/\s\S*$/, '…');
+      $('search-list').append(el('li', {}, el('button', { type: 'button', onclick: () => { $('search').close(); go(ch, { off: at, found: m[0].length }); } },
+        el('small', { textContent: label }), before, el('mark', { textContent: m[0] }), after)));
+      if (++count >= MAX) break;
+    }
+  }
+  $('search-status').textContent = !count ? `“${q}” isn't in this book.` : count >= MAX ? `Showing the first ${MAX} results` : count === 1 ? '1 result' : `${count} results`;
+};
+function clearSearch() { searching++; $('search-q').value = ''; $('search-list').replaceChildren(); $('search-status').textContent = ''; }
+
+// Tints the found words for a few seconds (needs iOS 17.2 or later; older phones just jump to the page).
+let markTimer;
+function markFound({ off, found }) {
+  if (!window.Highlight || !CSS.highlights) return;
+  const { nodes } = reading.part, range = document.createRange();
+  const at = pos => { const x = nodes.findLast(n => n.at <= pos); return [x.n, Math.min(pos - x.at, x.n.length)]; };
+  range.setStart(...at(off)); const [n, c] = at(off + found - 1); range.setEnd(n, c + 1);
+  CSS.highlights.set('found', new Highlight(range));
+  clearTimeout(markTimer); markTimer = setTimeout(() => CSS.highlights.delete('found'), 6000);
+}
+
 $('open-set').onclick = () => { $('bars').hidden = true; $('settings').showModal(); };
 
 /* ---- Start ---- */
