@@ -161,27 +161,38 @@ const SORTS = {
     return i < 0 || j < 0 ? (i < 0 ? -1 : 0) - (j < 0 ? -1 : 0) || b.added - a.added : i - j;
   }
 };
+const SORT_NAMES = { read: 'Recently read', added: 'Recently added', title: 'Title', author: 'Author', progress: 'Reading progress', custom: 'My own order' };
 function sortShelf() {
   const how = SORTS[sorts[tabKey()]] ? sorts[tabKey()] : 'read';
-  $('sort').value = how;
+  $('sort-name').textContent = SORT_NAMES[how];
+  $('sort-open').setAttribute('aria-label', 'Sort by: ' + SORT_NAMES[how]);
+  for (const b of $('sort-list').children) b.setAttribute('aria-pressed', b.dataset.sort === how);
   $('view').hidden = !books.length;
   $('arrange').hidden = how !== 'custom';
   if (how !== 'custom') arranging = false;
   $('arrange').textContent = arranging ? 'Done' : 'Rearrange';
   $('layout').hidden = arranging;
-  $('layout').textContent = view === 'grid' ? 'List' : 'Covers';
+  $('arrange').setAttribute('aria-pressed', arranging);
+  $('layout-icon').setAttribute('d', view === 'grid' ? 'M4 6h16M4 12h16M4 18h16' : 'M4 4h6v7H4zM14 4h6v7h-6zM4 15h6v5H4zM14 15h6v5h-6z');
   $('layout').setAttribute('aria-label', view === 'grid' ? 'Show as a list' : 'Show as covers');
   $('shelf').classList.toggle('list', view === 'list' || arranging);
   $('shelf').classList.toggle('arranging', arranging);
   $('shelf').append(...[...$('shelf').children].sort((a, b) => SORTS[how](a.book, b.book)));
 }
 const saveOrder = () => { orders[tabKey()] = [...$('shelf').children].map(li => li.book.id); local.set('orders', orders); };
-$('sort').onchange = () => {
-  if ($('sort').value === 'custom' && !orders[tabKey()]) saveOrder(); // start from the order on screen
-  sorts[tabKey()] = $('sort').value; local.set('sorts', sorts);
-  arranging = $('sort').value === 'custom';
+function setSort(how) {
+  if (how === 'custom' && !orders[tabKey()]) saveOrder(); // start from the order on screen
+  sorts[tabKey()] = how; local.set('sorts', sorts);
+  arranging = how === 'custom';
   sortShelf();
-};
+}
+for (const how in SORT_NAMES) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.sort = how; b.textContent = SORT_NAMES[how];
+  b.onclick = () => { $('sorting').close(); setSort(how); };
+  $('sort-list').append(b);
+}
+$('sort-open').onclick = () => $('sorting').showModal();
 $('arrange').onclick = () => { arranging = !arranging; sortShelf(); };
 $('layout').onclick = () => { view = view === 'grid' ? 'list' : 'grid'; local.set('view', view); sortShelf(); };
 

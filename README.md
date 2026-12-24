@@ -23,7 +23,7 @@ An ebook reader for iPhone that lives on your Home Screen. It opens EPUB files, 
 - Tap the right or left edge, or swipe, to turn pages. Tap the middle for the menu.
 - Tap **Themes & text** in the menu for text size, colours and eight fonts. **Carlito** is the Calibri lookalike.
 - **Bookmarks:** open the menu and tap the ribbon at the top right. **Highlights and notes:** press and hold on a word, stretch the selection, then pick a colour or tap **Add note**. Find them all under **Bookmarks & notes** in the menu. These need iOS 17.2 or later.
-- **Sorting:** use **Sort by** above your books. Each shelf remembers its own choice. **My own order** lets you drag books into place.
+- **Sorting:** tap the sort button above your books (it shows the current order). Each shelf remembers its own choice. **My own order** lets you drag books into place.
 - **Goals, stats and history:** tap the reading strip at the top of the library.
 - **Search your library** from the box at the top. To search inside a book, tap the middle of the page, then **Search this book**.
 - **Library and shelves:** the **Library** tab holds every book. Tap **+ New shelf** to make your own. When you add a book you can tick shelves for it, and **•••** under a book changes them later. A book can be on several.

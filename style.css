@@ -150,11 +150,14 @@ fieldset.fonts{display:grid;grid-template-columns:1fr 1fr}
 .track{display:block;height:6px;border-radius:6px;background:var(--line2);overflow:hidden}
 .track i{display:block;height:100%;border-radius:6px;background:var(--accent)}
 #gs-track{grid-column:1/-1;margin-top:8px}
-#view{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;margin:-10px 0 14px}
-#view label{color:var(--dim);font-size:15px;margin-right:auto}
-#view select{font:16px -apple-system,system-ui,"Segoe UI",sans-serif;color:var(--accent);background:none;border:0;min-height:44px;max-width:52vw;-webkit-appearance:none;appearance:none;padding:0}
-#view label::after{content:' ▾';color:var(--accent)}
-#view select option{color:#1b1f1d;background:#fff}
+#view{display:flex;align-items:center;gap:8px;margin:0 0 20px}
+#view button{flex:none;display:flex;align-items:center;gap:8px;background:var(--panel);color:var(--ink);padding:0 16px;white-space:nowrap}
+#view svg{flex:none;color:var(--accent)}
+#view [aria-pressed=true]{background:var(--accent);color:var(--on);font-weight:600}
+#view #layout{padding:0;margin-left:auto;width:44px;justify-content:center}
+#sort-list button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;text-align:left;color:var(--ink);padding:0;border-radius:0;border-top:1px solid var(--line)}
+#sort-list [aria-pressed=true]{color:var(--accent);font-weight:600}
+#sort-list [aria-pressed=true]::after{content:'';width:7px;height:13px;margin:0 6px 4px;border:solid;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .author,.prog,.grip{display:none}
 #shelf.list{display:block}
 #shelf.list li{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);background:var(--bg)}
