@@ -119,6 +119,47 @@ function addHighlight(color) {
   saveMarks([...(reading.book.marks || []), mark]);
   return mark;
 }
+// ---- Dictionary look-up (needs internet; nothing is stored or sent but the word) ----
+function renderDefs(data) {
+  const entry = Array.isArray(data) ? data[0] : null, out = [];
+  const phon = entry?.phonetic || entry?.phonetics?.find(p => p.text)?.text;
+  if (phon) out.push(el('p', { className: 'dict-phon', textContent: phon }));
+  for (const m of entry?.meanings || []) {
+    if (m.partOfSpeech) out.push(el('h3', { textContent: m.partOfSpeech }));
+    const ol = el('ol');
+    for (const d of (m.definitions || []).slice(0, 4)) {
+      const li = el('li', {}, el('span', { textContent: d.definition || '' }));
+      if (d.example) li.append(el('em', { textContent: '“' + d.example + '”' }));
+      ol.append(li);
+    }
+    if (ol.children.length) out.push(ol);
+  }
+  return out;
+}
+async function lookUp(text) {
+  const word = (text || '').trim().split(/\s+/)[0].replace(/^[^\p{L}]+|[^\p{L}'\u2019-]+$/gu, '').toLowerCase();
+  $('dict-word').textContent = word || (text || '').trim();
+  $('dict-body').replaceChildren();
+  $('dict-status').textContent = '';
+  if (!$('dict').open) $('dict').showModal();
+  if (!word) { $('dict-status').textContent = 'Select a word to look up.'; return; }
+  $('dict-status').textContent = 'Looking up\u2026';
+  try {
+    const res = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), { headers: { Accept: 'application/json' } });
+    if (res.status === 404) { $('dict-status').textContent = `No dictionary entry for “${word}”.`; return; }
+    if (!res.ok) throw new Error('status ' + res.status);
+    const defs = renderDefs(await res.json());
+    $('dict-body').replaceChildren(...defs);
+    $('dict-status').textContent = defs.length ? '' : `No definition found for “${word}”.`;
+  } catch (e) {
+    console.error(e);
+    $('dict-status').textContent = navigator.onLine === false
+      ? "You're offline. Looking up a word needs the internet."
+      : "The dictionary couldn't be reached. Check your connection and try again.";
+  }
+}
+$('sel-look').onclick = () => { if (selected) lookUp(selected.text); };
+$('note-look').onclick = () => { if (editing) lookUp(editing.text); };
 $('selbar').addEventListener('pointerdown', e => e.preventDefault()); // keeps the words selected while a button is pressed
 for (const b of $('selbar').querySelectorAll('[data-color]')) b.onclick = () => addHighlight(b.dataset.color);
 $('sel-note').onclick = () => { const m = addHighlight(local.get('color') || 'yellow'); if (m) { openNote(m); $('note-text').focus(); } };

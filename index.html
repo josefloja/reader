@@ -5,7 +5,7 @@
 <title>My Reader</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Safety rule: only this app's own code may run, never code hidden inside a book. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self' https://api.dictionaryapi.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=15ede1c0">
+<link rel="stylesheet" href="style.css?v=b8a05a5b">
 </head>
 <body>
 
@@ -90,6 +90,7 @@
     <button type="button" data-color="green" aria-label="Green highlight"><i></i></button>
     <button type="button" data-color="blue" aria-label="Blue highlight"><i></i></button>
     <button type="button" data-color="pink" aria-label="Pink highlight"><i></i></button>
+    <button type="button" id="sel-look">Look up</button>
     <button type="button" id="sel-note">Add note</button>
   </div>
 </section>
@@ -139,6 +140,7 @@
   <blockquote id="note-quote"></blockquote>
   <div id="note-colors" role="group" aria-label="Colour"><button type="button" data-color="yellow" aria-label="Yellow"><i></i></button><button type="button" data-color="green" aria-label="Green"><i></i></button><button type="button" data-color="blue" aria-label="Blue"><i></i></button><button type="button" data-color="pink" aria-label="Pink"><i></i></button></div>
   <textarea id="note-text" class="field" rows="5" placeholder="Write a note" aria-label="Note"></textarea>
+  <button id="note-look" type="button">Look up a word</button>
   <button id="note-delete" class="danger" type="button">Delete highlight</button>
 </dialog>
 
@@ -157,6 +159,14 @@
   <p id="bk-status" role="status"></p>
   <p class="label">Restoring only adds what's missing. It never deletes anything already here.</p>
   <input id="bk-file" type="file" accept=".zip,application/zip" hidden>
+</dialog>
+
+<dialog id="dict" aria-labelledby="dict-h">
+  <div class="sheet-head"><h2 id="dict-h">Dictionary</h2><button data-close type="button">Done</button></div>
+  <p id="dict-word"></p>
+  <p id="dict-status" class="label" role="status"></p>
+  <div id="dict-body"></div>
+  <p class="label">Definitions from dictionaryapi.dev. Looking up a word is the only time the app uses the internet, and it sends just that word.</p>
 </dialog>
 
 <dialog id="search" aria-labelledby="search-h">
@@ -199,7 +209,7 @@
 <script src="jszip.min.js?v=2a8188d6"></script>
 <script src="epub.js?v=7d720af1"></script>
 <script src="app.js?v=9732b232"></script>
-<script src="notes.js?v=4da3e212"></script>
+<script src="notes.js?v=b4b7580d"></script>
 <script src="stats.js?v=144ecc98"></script>
 <script src="backup.js?v=abbd4874"></script>
 </body>
