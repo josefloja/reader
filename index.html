@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=b1f52231">
+<link rel="stylesheet" href="style.css?v=15ede1c0">
 </head>
 <body>
 
@@ -29,6 +29,7 @@
     <button id="install-close" type="button">Got it</button>
   </div>
   <div id="nosave" class="note" hidden><p>This page isn't allowed to save anything here, so books and your place will be forgotten when you close it.</p></div>
+  <div id="remind" class="note" hidden><p id="remind-text"></p><button id="remind-now" type="button"><b>Back up</b></button><button id="remind-later" type="button">Not now</button></div>
   <div id="tools">
     <input id="find" class="field" type="search" placeholder="Search by title or author" aria-label="Search your library" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
     <div id="shelves" role="group" aria-label="Library and shelves"></div>
@@ -43,9 +44,11 @@
     <h2>No books yet</h2>
     <p>Add an EPUB file from the Files app. Books with copy protection, such as Kindle purchases, won't open.</p>
     <button id="sample" type="button">Try a sample: Alice in Wonderland</button>
+    <button id="empty-restore" type="button">Restore from a backup</button>
   </div>
   <p id="none" hidden></p>
   <ul id="shelf"></ul>
+  <button id="backup-open" type="button" hidden><span>Backup</span><span id="bk-when" class="more"></span></button>
   <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
 </main>
 
@@ -108,6 +111,14 @@
     <label><input type="radio" name="theme" value="slate"><span>Slate</span></label>
     <label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
   <fieldset class="fonts" id="fonts"><legend>Font</legend></fieldset>
+  <fieldset data-set="line"><legend>Line spacing</legend>
+    <label><input type="radio" name="line" value="tight"><span>Tight</span></label>
+    <label><input type="radio" name="line" value="normal"><span>Normal</span></label>
+    <label><input type="radio" name="line" value="loose"><span>Loose</span></label></fieldset>
+  <fieldset data-set="margin"><legend>Margins</legend>
+    <label><input type="radio" name="margin" value="narrow"><span>Narrow</span></label>
+    <label><input type="radio" name="margin" value="normal"><span>Normal</span></label>
+    <label><input type="radio" name="margin" value="wide"><span>Wide</span></label></fieldset>
   <fieldset data-set="flow"><legend>Moving through the book</legend>
     <label><input type="radio" name="flow" value="pages"><span>Turn pages</span></label>
     <label><input type="radio" name="flow" value="scroll"><span>Scroll</span></label></fieldset>
@@ -119,6 +130,7 @@
     <label><input type="radio" name="marks" value="bookmark" checked><span>Bookmarks</span></label>
     <label><input type="radio" name="marks" value="highlight"><span>Highlights &amp; notes</span></label></fieldset>
   <p id="marks-none" class="label"></p>
+  <button id="marks-send" type="button">Send highlights and notes</button>
   <ol id="marks-list"></ol>
 </dialog>
 
@@ -134,6 +146,17 @@
   <div class="sheet-head"><h2 id="goals-h">Reading goals</h2><button data-close type="button">Done</button></div>
   <p class="label">Set any you like. Choose Off to leave one out.</p>
   <div id="goal-rows"></div>
+</dialog>
+
+<dialog id="backup" aria-labelledby="backup-h">
+  <div class="sheet-head"><h2 id="backup-h">Backup</h2><button data-close type="button">Done</button></div>
+  <p id="bk-last"></p>
+  <p class="label">A backup is one file holding your books, places, shelves, highlights, notes, goals and reading history. Keep it somewhere other than this phone, such as iCloud Drive.</p>
+  <button id="bk-make" class="primary" type="button">Back up now</button>
+  <button id="bk-restore" type="button">Restore from a backup</button>
+  <p id="bk-status" role="status"></p>
+  <p class="label">Restoring only adds what's missing. It never deletes anything already here.</p>
+  <input id="bk-file" type="file" accept=".zip,application/zip" hidden>
 </dialog>
 
 <dialog id="search" aria-labelledby="search-h">
@@ -154,6 +177,7 @@
   <p id="bm-note" class="label"></p>
   <div id="bm-shelves"></div>
   <button id="bm-new" type="button">New shelf</button>
+  <button id="bm-send" type="button">Send highlights and notes</button>
   <button id="bm-finish" type="button"></button>
   <button id="bm-remove" class="danger" type="button">Remove book from library</button>
 </dialog>
@@ -174,8 +198,9 @@
 
 <script src="jszip.min.js?v=2a8188d6"></script>
 <script src="epub.js?v=7d720af1"></script>
-<script src="app.js?v=d5d911bd"></script>
-<script src="notes.js?v=4887eee2"></script>
+<script src="app.js?v=9732b232"></script>
+<script src="notes.js?v=4da3e212"></script>
 <script src="stats.js?v=144ecc98"></script>
+<script src="backup.js?v=abbd4874"></script>
 </body>
 </html>

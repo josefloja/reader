@@ -153,6 +153,31 @@ $('note-delete').onclick = async () => {
   if ($('marks').open) listMarks();
 };
 
+/* ---- Sending a book's highlights and notes as text ---- */
+function notesText(b) {
+  const marks = (b.marks || []).filter(m => m.type === 'highlight').sort((x, y) => x.ch - y.ch || x.off - y.off), out = [b.title];
+  if (b.author) out.push(b.author);
+  let chapter = null;
+  for (const m of marks) {
+    if (m.label !== chapter) { chapter = m.label; out.push('', '', chapter.toUpperCase()); }
+    out.push('', `“${m.text}”`);
+    if (m.note) out.push(`Note: ${m.note}`);
+  }
+  return out.join('\n');
+}
+async function sendNotes(b, button) {
+  const words = notesText(b), label = 'Send highlights and notes';
+  try {
+    if (navigator.share) { await navigator.share({ text: words }); return; }
+    await navigator.clipboard.writeText(words); button.textContent = 'Copied';
+  } catch (e) {
+    if (e.name === 'AbortError') return; // closed without choosing
+    console.error(e); button.textContent = "That couldn't be sent. Try again.";
+  }
+  setTimeout(() => { button.textContent = label; }, 2500);
+}
+$('marks-send').onclick = () => sendNotes(reading.book, $('marks-send'));
+
 /* ---- The list ---- */
 function listMarks() {
   const type = document.querySelector('input[name=marks]:checked').value;
@@ -160,6 +185,7 @@ function listMarks() {
   $('marks-none').textContent = list.length ? '' : type === 'bookmark'
     ? 'No bookmarks yet. Tap the middle of a page, then the ribbon at the top right.'
     : 'No highlights yet. Press and hold on a word, stretch the selection, then pick a colour or add a note.';
+  $('marks-send').hidden = type === 'bookmark' || !list.length;
   $('marks-list').replaceChildren(...list.map(m => {
     const words = el('q', { textContent: m.text });
     if (m.color) words.style.background = `var(--hl-${m.color})`;

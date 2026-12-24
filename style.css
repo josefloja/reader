@@ -149,8 +149,8 @@ fieldset.fonts{display:grid;grid-template-columns:1fr 1fr}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* Library: goal strip, sorting, list view */
-#goal-strip{display:grid;grid-template-columns:1fr auto;gap:0 12px;width:100%;text-align:left;background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 16px 12px;margin-bottom:16px}
-#goal-strip .more{color:var(--accent)}
+#goal-strip,#backup-open{display:grid;grid-template-columns:1fr auto;gap:0 12px;width:100%;text-align:left;background:var(--panel);color:var(--ink);border-radius:14px;padding:10px 16px 12px;margin-bottom:16px}
+#goal-strip .more,#backup-open .more{color:var(--accent)}
 .track{display:block;height:6px;border-radius:6px;background:var(--line2);overflow:hidden}
 .track i{display:block;height:100%;border-radius:6px;background:var(--accent)}
 #gs-track{grid-column:1/-1;margin-top:8px}
@@ -207,3 +207,13 @@ fieldset.fonts{display:grid;grid-template-columns:1fr 1fr}
 #st-history button{display:block;width:100%;text-align:left;color:var(--ink);padding:9px 0;border-radius:0;border-bottom:1px solid var(--line)}
 #st-history small{display:block;color:var(--dim);font-size:14px}
 #st-more,#st-clear{display:block;margin:10px 0 0 -12px}
+
+/* Backup */
+#backup-open{margin:32px 0 0}
+#backup .label{margin:6px 0 16px}
+#backup .primary{display:block;width:100%;min-height:50px}
+#backup button:disabled{opacity:.5}
+#bk-restore{display:block;width:100%;margin:8px 0}
+#bk-status:not(:empty){background:var(--panel);border-radius:10px;padding:12px 14px;margin:8px 0 14px}
+#marks-send,#bm-send{display:block;margin:0 0 4px -12px}
+#empty button{display:block;margin:0 auto}

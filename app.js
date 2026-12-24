@@ -67,6 +67,16 @@ function toast(text, ms = 3500) {
   $('toast').textContent = text; $('toast').classList.add('on');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
+// Opens the share sheet, or downloads the file where there isn't one. Returns false if the person backed out.
+async function sendFile(file) {
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; throw e; }
+  }
+  const a = el('a', { href: URL.createObjectURL(file), download: file.name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
+}
 function busy(text) { $('busy').hidden = !text; $('busy-text').textContent = text || ''; }
 function confirmBox(title, text, yes) {
   $('ask-yes').textContent = yes;
@@ -98,8 +108,12 @@ async function fontReady() {
     Promise.all(['', 'bold ', 'italic ', 'italic bold '].map(s => document.fonts.load(`${s}16px "${file}"`))),
     new Promise(ok => setTimeout(ok, 4000))]).catch(() => {});
 }
-const settings = Object.assign({ theme: 'auto', font: 'serif', flow: 'pages', size: 19 }, local.get('settings'));
+const settings = Object.assign({ theme: 'auto', font: 'serif', flow: 'pages', size: 19, line: 'normal', margin: 'normal' }, local.get('settings'));
 if (!FONTS[settings.font]) settings.font = 'serif';
+const RADIO_SETTINGS = ['theme', 'font', 'flow', 'line', 'margin'];
+const LINES = { tight: 1.35, normal: 1.55, loose: 1.85 };
+const MARGINS = { narrow: [14, 760], normal: [24, 680], wide: [44, 540] }; // smallest side margin, widest column of text
+const sideMargin = W => Math.floor(Math.max(MARGINS[settings.margin][0], (W - MARGINS[settings.margin][1]) / 2));
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme() {
   const t = settings.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : settings.theme;
@@ -123,7 +137,7 @@ for (const [key, f] of Object.entries(FONTS)) {
   $('fonts').append(label);
 }
 function showSettings() {
-  for (const name of ['theme', 'font', 'flow']) document.querySelector(`input[name=${name}][value=${settings[name]}]`).checked = true;
+  for (const name of RADIO_SETTINGS) document.querySelector(`input[name=${name}][value=${settings[name]}]`).checked = true;
   $('size').textContent = Math.round(settings.size / 19 * 100) + '%';
   $('smaller').disabled = settings.size <= 13; $('bigger').disabled = settings.size >= 38;
 }
@@ -254,6 +268,7 @@ function drawShelf() {
     return li;
   }));
   drawShelfNames(); drawGoalStrip();
+  window.drawBackup?.(); // from backup.js
 }
 
 function drawShelfNames() {
@@ -332,6 +347,8 @@ function openMenu(list, title, note, justAdded) {
   menuBooks = list;
   $('bm-h').textContent = title; $('bm-note').textContent = note;
   $('bm-remove').hidden = $('bm-finish').hidden = $('bm-info').hidden = justAdded;
+  $('bm-send').hidden = justAdded || !list[0].marks?.some(m => m.type === 'highlight');
+  $('bm-send').onclick = () => sendNotes(list[0], $('bm-send'));
   if (!justAdded) drawBookInfo(list[0]);
   drawMenuShelves();
   $('book-menu').showModal();
@@ -423,7 +440,8 @@ let reading = null;
 
 const READER_CSS = `
 :host{display:flow-root;overflow-anchor:none}
-#flow{position:relative;color:var(--ink);font-size:var(--fs);line-height:1.55;font-family:var(--ff);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+#flow{position:relative;color:var(--ink);font-size:var(--fs);line-height:var(--lh);font-family:var(--ff);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+#flow.spaced :is(p,li,dd,dt,blockquote,div){line-height:inherit!important} /* your choice beats the book's own */
 #flow.pages{height:var(--h);column-width:var(--w);column-gap:calc(var(--pad) * 2);column-fill:auto;padding:0 var(--pad)}
 #flow.scroll{padding:8px var(--pad) 40px}
 #flow *{max-width:100%;box-sizing:border-box} #flow .wide *{max-width:none}
@@ -491,7 +509,7 @@ async function makePart(epub, ch) {
     Promise.all(pics.map(i => new Promise(ok => { i.onload = i.onerror = ok; }))),
     new Promise(ok => setTimeout(ok, 4000))]);
 
-  const flow = el('div', { id: 'flow', className: isPaged() ? 'pages' : 'scroll' }, body, el('span', { id: 'end' }), el('span', { id: 'wide' }));
+  const flow = el('div', { id: 'flow', className: (isPaged() ? 'pages' : 'scroll') + (settings.line === 'normal' ? '' : ' spaced') }, body, el('span', { id: 'end' }), el('span', { id: 'wide' }));
   flow.lang = body.lang || epub.lang || '';
   const host = el('div'), root = host.attachShadow({ mode: 'open' });
   root.append(el('style', { textContent: css }), el('style', { textContent: READER_CSS }), flow);
@@ -608,13 +626,14 @@ function settle(ticket) {
 
 function measure() {
   const r = reading, W = pageEl.clientWidth, H = pageEl.clientHeight;
-  const pad = Math.floor(Math.max(24, (W - 680) / 2));
+  const pad = sideMargin(W);
   pageEl.classList.toggle('scroll', !isPaged());
   const set = (k, v) => pageEl.style.setProperty(k, v);
   set('--fs', settings.size + 'px'); set('--h', H + 'px'); set('--pad', pad + 'px'); set('--w', W - pad * 2 + 'px');
-  set('--ff', FONTS[settings.font].css);
+  set('--ff', FONTS[settings.font].css); set('--lh', LINES[settings.line]);
+  for (const p of r.parts) p.flow.classList.toggle('spaced', settings.line !== 'normal');
   r.W = W; r.H = H;
-  const look = [W, H, settings.size, settings.font, settings.flow].join();
+  const look = [W, H, settings.size, settings.font, settings.flow, settings.line, settings.margin].join();
   if (r.look !== look) { r.look = look; r.known = {}; } // page counts from the old layout no longer hold
   if (!isPaged()) return;
   const { flow, root } = r.part, wide = root.getElementById('wide');
@@ -729,7 +748,7 @@ function currentToc() {
    Only chapters that have been on screen are measured. The rest are worked out from how much text they hold. */
 const textIn = (r, ch) => r.book.chars?.[ch] ?? r.epub.sizes[ch] * 0.8;
 function charsPerPage(r) {
-  const w = r.W - 2 * Math.max(24, (r.W - 680) / 2), guess = (w / (settings.size * 0.47)) * (r.H / (settings.size * 1.55)) * 0.9;
+  const w = r.W - 2 * sideMargin(r.W), guess = (w / (settings.size * 0.47)) * (r.H / (settings.size * LINES[settings.line])) * 0.9;
   let text = guess * 4, pages = 4;
   for (const [ch, n] of Object.entries(r.known)) if (n > 2) { text += textIn(r, ch); pages += n - 0.5; }
   return text / pages;
