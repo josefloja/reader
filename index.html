@@ -23,6 +23,7 @@
     <h1>My Reader</h1>
     <button id="add" class="primary" type="button">Add book</button>
   </header>
+  <button id="goal-strip" type="button"><span id="gs-text"></span><span class="more">Reading stats</span><span id="gs-track" class="track"><i></i></span></button>
   <div id="install" class="note" hidden>
     <p><strong>Install this before adding books.</strong> In Safari, tap Share (on newer iPhones it is inside the <b>•••</b> button), then <b>Add to Home Screen</b>. The installed app keeps its own library, so books you add here in Safari will not appear in it.</p>
     <button id="install-close" type="button">Got it</button>
@@ -32,6 +33,18 @@
     <input id="find" class="field" type="search" placeholder="Search by title or author" aria-label="Search your library" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
     <div id="shelves" role="group" aria-label="Library and shelves"></div>
     <div id="shelf-edit" hidden><button id="shelf-rename" type="button">Rename shelf</button><button id="shelf-delete" type="button">Delete shelf</button></div>
+  </div>
+  <div id="view" hidden>
+    <label>Sort by <select id="sort">
+      <option value="read">Recently read</option>
+      <option value="added">Recently added</option>
+      <option value="title">Title, A to Z</option>
+      <option value="author">Author, A to Z</option>
+      <option value="progress">Reading progress</option>
+      <option value="custom">My own order</option>
+    </select></label>
+    <button id="arrange" type="button" hidden>Rearrange</button>
+    <button id="layout" type="button"></button>
   </div>
   <div id="empty" hidden>
     <h2>No books yet</h2>
@@ -43,21 +56,44 @@
   <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
 </main>
 
+<main id="stats" hidden>
+  <header class="lib-head"><button id="stats-back" type="button">Back</button><button id="set-goals" class="primary" type="button">Set goals</button></header>
+  <h1>Reading stats</h1>
+  <section><h2>Today</h2><div id="st-today" class="figures"></div><div id="st-goals"></div></section>
+  <section><h2>Last 7 days</h2><div id="st-week"></div><p id="st-day" class="label" role="status"></p></section>
+  <section><h2>All time</h2><div id="st-all" class="figures"></div></section>
+  <section><h2>Reading history</h2><div id="st-history"></div>
+    <button id="st-more" type="button">Show older days</button>
+    <button id="st-clear" class="danger" type="button">Clear reading history</button></section>
+</main>
+
 <section id="reader" hidden aria-label="Book">
   <div id="page" tabindex="-1"></div>
   <footer id="foot"><span id="foot-ch"></span><span id="foot-pg"></span></footer>
+  <div id="ribbon" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg></div>
   <div id="bars" hidden>
-    <div class="bar top">
-      <button id="back" type="button">Library</button>
-      <span id="bar-title"></span>
-      <button id="open-search" type="button" aria-label="Search in this book"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
-      <button id="open-toc" type="button">Contents</button>
+    <div class="float top">
+      <button id="back" class="pill" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg>Library</button>
+      <div id="left" class="pill"></div>
+      <button id="mark" class="round" type="button" aria-label="Bookmark this page" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
     </div>
-    <div class="bar bottom">
-      <input id="seek" type="range" min="0" max="1000" aria-label="Position in book">
-      <span id="seek-label"></span>
-      <button id="open-set" type="button" aria-label="Text settings"><span class="aa">A<b>A</b></span></button>
+    <div class="float stack">
+      <button id="open-toc" class="pill" type="button"><span id="toc-fill"></span><span>Contents · <b id="toc-pc"></b></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+      <button id="open-marks" class="pill" type="button">Bookmarks &amp; notes<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h14M7 15l8.5-8.5 3 3L10 18l-3.5.5z"/></svg></button>
+      <button id="open-search" class="pill" type="button">Search this book<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+      <button id="open-set" class="pill" type="button">Themes &amp; text<span class="aa" aria-hidden="true">A<b>A</b></span></button>
     </div>
+    <div class="float low">
+      <div class="pill slide"><span id="pg"></span><input id="seek" type="range" min="0" max="1000" aria-label="Position in book"><span id="pg-all"></span></div>
+      <button id="bars-close" class="round" type="button" aria-label="Close menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <div id="selbar" class="pill" role="toolbar" aria-label="Highlight the selected text" hidden>
+    <button type="button" data-color="yellow" aria-label="Yellow highlight"><i></i></button>
+    <button type="button" data-color="green" aria-label="Green highlight"><i></i></button>
+    <button type="button" data-color="blue" aria-label="Blue highlight"><i></i></button>
+    <button type="button" data-color="pink" aria-label="Pink highlight"><i></i></button>
+    <button type="button" id="sel-note">Add note</button>
   </div>
 </section>
 
@@ -67,7 +103,7 @@
 </dialog>
 
 <dialog id="settings" aria-labelledby="set-h">
-  <div class="sheet-head"><h2 id="set-h">Text and display</h2><button data-close type="button">Done</button></div>
+  <div class="sheet-head"><h2 id="set-h">Themes &amp; text</h2><button data-close type="button">Done</button></div>
   <div class="row"><span>Text size</span>
     <div class="step"><button id="smaller" type="button" aria-label="Smaller text">A−</button><output id="size"></output><button id="bigger" type="button" aria-label="Larger text">A+</button></div></div>
   <fieldset data-set="theme"><legend>Theme</legend>
@@ -81,6 +117,29 @@
     <label><input type="radio" name="flow" value="scroll"><span>Scroll</span></label></fieldset>
 </dialog>
 
+<dialog id="marks" aria-labelledby="marks-h">
+  <div class="sheet-head"><h2 id="marks-h">Bookmarks &amp; notes</h2><button data-close type="button">Done</button></div>
+  <fieldset><legend class="sr">Show</legend>
+    <label><input type="radio" name="marks" value="bookmark" checked><span>Bookmarks</span></label>
+    <label><input type="radio" name="marks" value="highlight"><span>Highlights &amp; notes</span></label></fieldset>
+  <p id="marks-none" class="label"></p>
+  <ol id="marks-list"></ol>
+</dialog>
+
+<dialog id="note" aria-labelledby="note-h">
+  <div class="sheet-head"><h2 id="note-h">Highlight</h2><button id="note-save" type="button">Save</button></div>
+  <blockquote id="note-quote"></blockquote>
+  <div id="note-colors" role="group" aria-label="Colour"><button type="button" data-color="yellow" aria-label="Yellow"><i></i></button><button type="button" data-color="green" aria-label="Green"><i></i></button><button type="button" data-color="blue" aria-label="Blue"><i></i></button><button type="button" data-color="pink" aria-label="Pink"><i></i></button></div>
+  <textarea id="note-text" class="field" rows="5" placeholder="Write a note" aria-label="Note"></textarea>
+  <button id="note-delete" class="danger" type="button">Delete highlight</button>
+</dialog>
+
+<dialog id="goals" aria-labelledby="goals-h">
+  <div class="sheet-head"><h2 id="goals-h">Reading goals</h2><button data-close type="button">Done</button></div>
+  <p class="label">Set any you like. Choose Off to leave one out.</p>
+  <div id="goal-rows"></div>
+</dialog>
+
 <dialog id="search" aria-labelledby="search-h">
   <div class="sheet-head"><h2 id="search-h">Search this book</h2><button data-close type="button">Done</button></div>
   <form id="search-form"><input id="search-q" class="field" type="search" placeholder="Word or phrase" aria-label="Word or phrase" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><button class="primary" type="submit">Search</button></form>
@@ -90,9 +149,11 @@
 
 <dialog id="book-menu" aria-labelledby="bm-h">
   <div class="sheet-head"><h2 id="bm-h"></h2><button data-close type="button">Done</button></div>
+  <p id="bm-info" class="label"></p>
   <p id="bm-note" class="label"></p>
   <div id="bm-shelves"></div>
   <button id="bm-new" type="button">New shelf</button>
+  <button id="bm-finish" type="button"></button>
   <button id="bm-remove" class="danger" type="button">Remove book from library</button>
 </dialog>
 
@@ -113,5 +174,7 @@
 <script src="jszip.min.js"></script>
 <script src="epub.js"></script>
 <script src="app.js"></script>
+<script src="notes.js"></script>
+<script src="stats.js"></script>
 </body>
 </html>

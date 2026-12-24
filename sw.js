@@ -2,7 +2,7 @@
    opens from that copy, and quietly fetches any newer version for next time.
    Books are not stored here; they live in the library database. */
 const CACHE = 'reader-app';
-const FILES = ['./', 'style.css', 'jszip.min.js', 'epub.js', 'app.js', 'manifest.webmanifest',
+const FILES = ['./', 'style.css', 'jszip.min.js', 'epub.js', 'app.js', 'notes.js', 'stats.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'sample.epub'];
 // Fonts are fetched separately, so one that is missing can't stop the rest of the app working offline.
 const FONTS = [

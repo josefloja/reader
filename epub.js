@@ -162,6 +162,7 @@ class Epub {
 
     // Chapter lengths let the app show a whole-book percentage without laying every chapter out.
     const sizes = this.spine.map(s => this.entry(s.path)._data?.uncompressedSize || 5000);
+    this.sizes = sizes;
     const total = sizes.reduce((a, b) => a + b, 0);
     let sum = 0;
     this.starts = sizes.map(s => { const at = sum / total; sum += s; return at; });
