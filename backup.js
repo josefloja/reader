@@ -96,6 +96,7 @@ function cleanBook(b) {
   const p = b.place;
   return {
     id: b.id, title: text(b.title, 1000) || 'Untitled', author: text(b.author, 1000), cover: /^data:image\/[\w.+-]+;base64,/.test(b.cover) ? b.cover : null,
+    ...(b.orig && typeof b.orig === 'object' && { orig: { title: text(b.orig.title, 1000) || 'Untitled', author: text(b.orig.author, 1000) } }),
     size: num(b.size) || 0, added: num(b.added) || Date.now(), opened: num(b.opened), finished: num(b.finished), marks,
     place: p && Number.isInteger(p.ch) ? { ...p, ch: p.ch, off: num(p.off), frac: num(p.frac) || 0, total: num(p.total) || 0 } : null,
     shelves: Array.isArray(b.shelves) ? b.shelves.filter(isKey) : [],

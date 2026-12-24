@@ -339,6 +339,30 @@ const saveBook = b => db.save(b).catch(e => { console.error(e); toast("That chan
 // One sheet does two jobs: choosing shelves for books just added, and changing them later from •••.
 let menuBooks = [];
 function bookMenu(b) { openMenu([b], b.title, 'Shelves this book is on', false); }
+
+/* Renaming a book. The book's own name is remembered in book.orig, so you can always put it back. */
+let renaming = null;
+function openRename(b) {
+  renaming = b;
+  $('rn-title').value = b.title; $('rn-author').value = b.author || '';
+  $('rn-reset').hidden = !(b.orig && (b.orig.title !== b.title || (b.orig.author || '') !== (b.author || '')));
+  $('rename').showModal(); $('rn-title').focus(); $('rn-title').select();
+}
+$('bm-rename').onclick = () => { $('book-menu').close(); openRename(menuBooks[0]); };
+$('rn-reset').onclick = () => { if (renaming?.orig) { $('rn-title').value = renaming.orig.title; $('rn-author').value = renaming.orig.author || ''; $('rn-reset').hidden = true; } };
+$('rn-cancel').onclick = () => $('rename').close();
+$('rename-form').onsubmit = e => {
+  e.preventDefault();
+  const b = renaming, title = $('rn-title').value.trim(), author = $('rn-author').value.trim();
+  if (!b || !title) { $('rn-title').focus(); return; }
+  if (!b.orig) b.orig = { title: b.title, author: b.author || '' };
+  b.title = title; b.author = author;
+  if (b.orig.title === title && (b.orig.author || '') === author) delete b.orig; // back to the book's own name
+  $('rename').close(); renaming = null;
+  saveBook(b); keepName(b); drawShelf();
+  if ($('book-menu').open) { $('bm-h').textContent = b.title; drawBookInfo(b); }
+  toast('Renamed', 1500);
+};
 function addedMenu(list) {
   openMenu(list, list.length === 1 ? `Added “${list[0].title}”` : `Added ${list.length} books`,
     `${list.length === 1 ? "It's" : "They're"} in your Library. Tick any other shelves you'd like too.`, true);
@@ -347,6 +371,7 @@ function openMenu(list, title, note, justAdded) {
   menuBooks = list;
   $('bm-h').textContent = title; $('bm-note').textContent = note;
   $('bm-remove').hidden = $('bm-finish').hidden = $('bm-info').hidden = justAdded;
+  $('bm-rename').hidden = justAdded;
   $('bm-send').hidden = justAdded || !list[0].marks?.some(m => m.type === 'highlight');
   $('bm-send').onclick = () => sendNotes(list[0], $('bm-send'));
   if (!justAdded) drawBookInfo(list[0]);

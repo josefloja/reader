@@ -29,6 +29,8 @@ An ebook reader for iPhone that lives on your Home Screen. It opens EPUB files, 
 - **Library and shelves:** the **Library** tab holds every book. Tap **+ New shelf** to make your own. When you add a book you can tick shelves for it, and **•••** under a book changes them later. A book can be on several.
 - EPUB files need to be in the **Files** app. Books bought from Kindle or Apple Books are usually copy-protected and won't open.
 - **Backup:** scroll to the bottom of the library and tap **Backup**. Save the file to iCloud Drive. To bring everything back, on this phone or a new one, tap **Restore from a backup** and pick that file.
+- **Rename a book:** tap **•••** under a book, then **Rename book**. You can change the title and author, and put the book's own name back later.
+- **Dictionary:** select a word, then tap **Look up**. (This one feature needs the internet.)
 - **Send your notes:** open **Bookmarks & notes**, then **Highlights & notes**, and tap **Send highlights and notes**. It is also under **•••** on a book.
 - Removing the app from the Home Screen can delete its library, so make a backup first.
 

@@ -175,7 +175,7 @@ fieldset.fonts{display:grid;grid-template-columns:1fr 1fr}
 #shelf.arranging .grip{display:block;touch-action:none;cursor:grab;font-size:20px;-webkit-user-select:none;user-select:none}
 #shelf.arranging .opts{display:none}
 #shelf li.held{opacity:.75;box-shadow:0 4px 18px var(--shade);position:relative;z-index:1}
-#bm-finish{display:block;margin:4px 0 0 -12px}
+#bm-rename,#bm-finish{display:block;margin:4px 0 0 -12px}
 
 /* Bookmarks and notes */
 #marks{height:82dvh}
@@ -227,3 +227,7 @@ fieldset.fonts{display:grid;grid-template-columns:1fr 1fr}
 #dict-body ol{margin:0;padding-left:20px} #dict-body li{margin-bottom:8px}
 #dict-body em{display:block;color:var(--dim);margin-top:2px}
 #note-look{display:block;margin:0 0 4px -12px}
+
+.fld{display:block;margin-top:12px;color:var(--dim);font-size:13px}
+.fld .field{margin-top:4px;color:var(--ink)}
+#rn-reset{display:block;margin:12px 0 0 -12px}
