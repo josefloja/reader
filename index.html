@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My Reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Safety rule: only this app's own code may run, never code hidden inside a book. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reader">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="library">
+  <header class="lib-head">
+    <h1>Library</h1>
+    <button id="add" class="primary" type="button">Add book</button>
+  </header>
+  <div id="install" class="note" hidden>
+    <p><strong>Install this before adding books.</strong> In Safari, tap Share (on newer iPhones it is inside the <b>•••</b> button), then <b>Add to Home Screen</b>. The installed app keeps its own library, so books you add here in Safari will not appear in it.</p>
+    <button id="install-close" type="button">Got it</button>
+  </div>
+  <div id="nosave" class="note" hidden><p>This page isn't allowed to save anything here, so books and your place will be forgotten when you close it.</p></div>
+  <div id="empty" hidden>
+    <h2>No books yet</h2>
+    <p>Add an EPUB file from the Files app. Books with copy protection, such as Kindle purchases, won't open.</p>
+    <button id="sample" type="button">Try a sample: Alice in Wonderland</button>
+  </div>
+  <ul id="shelf"></ul>
+  <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+</main>
+
+<section id="reader" hidden aria-label="Book">
+  <div id="page" tabindex="-1"></div>
+  <footer id="foot"><span id="foot-ch"></span><span id="foot-pg"></span></footer>
+  <div id="bars" hidden>
+    <div class="bar top">
+      <button id="back" type="button">Library</button>
+      <span id="bar-title"></span>
+      <button id="open-toc" type="button">Contents</button>
+    </div>
+    <div class="bar bottom">
+      <input id="seek" type="range" min="0" max="1000" aria-label="Position in book">
+      <span id="seek-label"></span>
+      <button id="open-set" type="button" aria-label="Text settings"><span class="aa">A<b>A</b></span></button>
+    </div>
+  </div>
+</section>
+
+<dialog id="toc" aria-labelledby="toc-h">
+  <div class="sheet-head"><h2 id="toc-h">Contents</h2><button data-close type="button">Done</button></div>
+  <ol id="toc-list"></ol>
+</dialog>
+
+<dialog id="settings" aria-labelledby="set-h">
+  <div class="sheet-head"><h2 id="set-h">Text and display</h2><button data-close type="button">Done</button></div>
+  <div class="row"><span>Text size</span>
+    <div class="step"><button id="smaller" type="button" aria-label="Smaller text">A−</button><output id="size"></output><button id="bigger" type="button" aria-label="Larger text">A+</button></div></div>
+  <fieldset data-set="theme"><legend>Theme</legend>
+    <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+    <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+    <label><input type="radio" name="theme" value="sepia"><span>Sepia</span></label>
+    <label><input type="radio" name="theme" value="dark"><span>Dark</span></label></fieldset>
+  <fieldset data-set="font"><legend>Font</legend>
+    <label><input type="radio" name="font" value="serif"><span style="font-family:ui-serif,Georgia,serif">Serif</span></label>
+    <label><input type="radio" name="font" value="sans"><span>Sans</span></label></fieldset>
+  <fieldset data-set="flow"><legend>Moving through the book</legend>
+    <label><input type="radio" name="flow" value="pages"><span>Turn pages</span></label>
+    <label><input type="radio" name="flow" value="scroll"><span>Scroll</span></label></fieldset>
+</dialog>
+
+<dialog id="ask">
+  <h2 id="ask-h"></h2><p id="ask-p"></p>
+  <div class="ask-btns"><button id="ask-no" type="button">Cancel</button><button id="ask-yes" class="danger" type="button">Remove</button></div>
+</dialog>
+
+<div id="busy" hidden role="status"><span id="busy-text"></span></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="jszip.min.js"></script>
+<script src="epub.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

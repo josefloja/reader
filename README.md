@@ -1,0 +1,33 @@
+# My Reader
+
+An ebook reader for iPhone that lives on your Home Screen. It opens EPUB files, works without internet, and keeps your books on your phone only.
+
+## Put it online (once, about 10 minutes, on a computer)
+
+1. Make a free account at https://github.com/signup. Your username becomes part of the app's web address, so pick one you don't mind being seen.
+2. Go to https://github.com/new. Type `reader` as the repository name, choose **Public**, and press **Create repository**.
+3. On the next page, click the link **uploading an existing file**. Open the `reader` folder on your computer, select everything inside it, and drag it all onto the page. Press **Commit changes**.
+4. Open **Settings**, then **Pages** in the side menu. Under Branch, choose **main**, leave the folder as **/ (root)**, and press **Save**.
+5. Wait up to 10 minutes. Your app is then at `https://YOUR-USERNAME.github.io/reader/`.
+
+"Public" means anyone can see the app's code. Nobody can see your books, because they never leave your phone.
+
+## Put it on your iPhone
+
+1. Open that address in **Safari**.
+2. Tap **Share** (on newer iPhones, tap **•••** first), then **Add to Home Screen**. Leave **Open as Web App** on.
+3. Open Reader from its new icon, then add your books there. Books added in Safari don't carry over to the installed app.
+
+## Using it
+
+- Tap the right or left edge, or swipe, to turn pages. Tap the middle for the menu.
+- EPUB files need to be in the **Files** app. Books bought from Kindle or Apple Books are usually copy-protected and won't open.
+- Removing the app from the Home Screen can delete its library, so keep your original EPUB files.
+
+## Changing the app later
+
+Upload the changed files the same way (**Add file**, then **Upload files**). The phone picks up the new version in the background, so open the app twice to see it.
+
+## Credits
+
+Unzipping by JSZip 3.10.2 (MIT licence, https://stuk.github.io/jszip/). The sample book is Lewis Carroll's *Alice's Adventures in Wonderland*, 1865, public domain.
